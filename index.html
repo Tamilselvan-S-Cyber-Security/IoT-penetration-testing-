@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT Logical Analyzer — Frequency & Wave Analyzer</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --accent: #58a6ff;
+      --wifi: #3fb950;
+      --bt: #a371f7;
+      --grid: #21262d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      font-size: 1.6rem;
+      margin-bottom: 8px;
+      color: var(--accent);
+    }
+    .subtitle {
+      text-align: center;
+      color: #8b949e;
+      font-size: 0.9rem;
+      margin-bottom: 24px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h2 {
+      font-size: 1rem;
+      margin-bottom: 14px;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    label { display: block; margin-bottom: 6px; font-size: 0.85rem; color: #8b949e; }
+    select, input[type="number"], input[type="range"] {
+      width: 100%;
+      padding: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+    }
+    input[type="range"] { padding: 0; height: 8px; }
+    .flowchart {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 16px 0;
+    }
+    .flow-step {
+      background: var(--grid);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.8rem;
+      text-align: center;
+      min-width: 80px;
+    }
+    .flow-step.active { border-color: var(--accent); background: rgba(88,166,255,0.1); }
+    .flow-arrow { color: var(--border); font-size: 1.2rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+    }
+    th { background: var(--grid); color: var(--accent); }
+    .status-ok { color: var(--wifi); }
+    .status-warn { color: #d29922; }
+    .protocol-wifi { color: var(--wifi); }
+    .protocol-bt { color: var(--bt); }
+    .chart-wrap {
+      height: 240px;
+      min-height: 240px;
+      position: relative;
+      width: 100%;
+    }
+    .chart-wrap canvas {
+      display: block;
+      width: 100% !important;
+      height: 240px !important;
+    }
+    .wave-controls { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .wave-controls label { margin-bottom: 0; }
+    .hz-display {
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin: 8px 0;
+    }
+    .device-badge {
+      display: inline-block;
+      background: var(--grid);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      margin-bottom: 12px;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      margin-top: 8px;
+    }
+    button:hover { opacity: 0.9; }
+    nav {
+      max-width: 1200px;
+      margin: 0 auto 20px;
+      padding: 12px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    nav a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.95rem;
+    }
+    nav a:hover { text-decoration: underline; }
+    nav a.current { font-weight: 600; color: var(--text); }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="index.html" class="current">Logical Analyzer</a>
+    <a href="IoT-PT-Flowchart.html">IoT PT Flowchart</a>
+  </nav>
+  <h1>IoT Logical Analyzer</h1>
+  <p class="subtitle">Frequency &amp; Wave Analyzer — BMW · Toyota · Ola · IoT Devices</p>
+
+  <div class="grid">
+    <!-- Device & Frequency -->
+    <div class="card">
+      <h2>Device &amp; Frequency</h2>
+      <label>IoT Device</label>
+      <select id="device">
+        <option value="bmw">BMW (Connected Car)</option>
+        <option value="toyota">Toyota (Smart Mobility)</option>
+        <option value="ola">Ola Electric / Ola Car</option>
+        <option value="generic">Generic IoT Device</option>
+      </select>
+      <span class="device-badge" id="deviceBadge">BMW</span>
+      <label>Frequency (Hz)</label>
+      <input type="number" id="freqInput" value="2400000000" min="1000" max="6000000000" step="1000000">
+      <div class="hz-display" id="hzDisplay">2.4 GHz</div>
+      <label>Preset Frequencies</label>
+      <select id="freqPreset">
+        <option value="433000000">433 MHz (ISM / LoRa)</option>
+        <option value="868000000">868 MHz (EU IoT)</option>
+        <option value="915000000">915 MHz (US IoT)</option>
+        <option value="2400000000" selected>2.4 GHz (WiFi / Bluetooth)</option>
+        <option value="5180000000">5.18 GHz (WiFi 5 GHz)</option>
+        <option value="5945000000">5.945 GHz (WiFi 6 GHz)</option>
+      </select>
+      <label>Wave Type</label>
+      <select id="waveType">
+        <option value="sine">Sine</option>
+        <option value="square">Square</option>
+        <option value="triangle">Triangle</option>
+        <option value="sawtooth">Sawtooth</option>
+      </select>
+      <div style="display:flex; gap:10px; margin-top:12px;">
+        <button id="btnAnalyze">Run Analysis</button>
+        <button id="btnStop" style="background:#f85149;">Stop Graph</button>
+      </div>
+      <p id="animStatus" style="font-size:0.8rem; color:#8b949e; margin-top:8px;">Graph: idle</p>
+    </div>
+
+    <!-- Flowchart -->
+    <div class="card">
+      <h2>Analysis Flowchart</h2>
+      <div class="flowchart" id="flowchart">
+        <span class="flow-step active" data-step="0">Capture</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step" data-step="1">Decode</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step" data-step="2">Analyze</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step" data-step="3">Report</span>
+      </div>
+      <p style="font-size:0.8rem; color:#8b949e; margin-top:12px;">
+        Signal capture → Protocol decode (WiFi/Bluetooth) → Frequency &amp; power analysis → Report &amp; graph.
+      </p>
+      <p style="margin-top:10px;">
+        <a href="IoT-PT-Flowchart.html" style="color:var(--accent); font-size:0.9rem;">View full IoT Penetration Testing Flowchart →</a>
+      </p>
+    </div>
+
+    <!-- Frequency Graph -->
+    <div class="card" style="grid-column: 1 / -1;">
+      <h2>Frequency / Wave Visual Analyzer (Hz-based waveform)</h2>
+      <p style="font-size:0.8rem; color:#8b949e; margin-bottom:10px;">Wave shape and movement speed follow selected frequency (Hz). Higher Hz = more cycles and faster motion.</p>
+      <div class="wave-controls">
+        <label>Amplitude: <input type="range" id="amplitude" min="0.2" max="1" step="0.1" value="0.8" style="width:80px; display:inline-block;"> <span id="ampVal">0.8</span></label>
+        <label>Sample points: <input type="number" id="samples" value="200" min="50" max="500" style="width:80px;"></label>
+      </div>
+      <div class="chart-wrap" id="waveChartWrap">
+        <canvas id="waveChart" width="800" height="240"></canvas>
+        <p id="waveChartError" style="display:none; color:#f85149; font-size:0.9rem; padding:12px;">Wave chart could not load. Check internet connection for Chart.js.</p>
+      </div>
+    </div>
+
+    <!-- WiFi & Bluetooth Table -->
+    <div class="card">
+      <h2>WiFi &amp; Bluetooth — Frequency Table</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Protocol</th>
+            <th>Band / Frequency</th>
+            <th>Typical Use</th>
+            <th>Status (Sim)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="protocol-wifi">WiFi 2.4 GHz</td>
+            <td>2.400 – 2.4835 GHz</td>
+            <td>802.11 b/g/n, IoT gateways</td>
+            <td class="status-ok" id="w1">Active</td>
+          </tr>
+          <tr>
+            <td class="protocol-wifi">WiFi 5 GHz</td>
+            <td>5.15 – 5.85 GHz</td>
+            <td>802.11 a/n/ac/ax, high throughput</td>
+            <td class="status-ok" id="w2">Active</td>
+          </tr>
+          <tr>
+            <td class="protocol-wifi">WiFi 6 GHz</td>
+            <td>5.925 – 7.125 GHz</td>
+            <td>802.11 ax (WiFi 6E)</td>
+            <td class="status-warn" id="w3">Scan</td>
+          </tr>
+          <tr>
+            <td class="protocol-bt">Bluetooth Classic</td>
+            <td>2.400 – 2.485 GHz (79 channels)</td>
+            <td>Audio, OBD-II dongles, key fobs</td>
+            <td class="status-ok" id="b1">Active</td>
+          </tr>
+          <tr>
+            <td class="protocol-bt">Bluetooth Low Energy (BLE)</td>
+            <td>2.400 – 2.485 GHz (40 channels)</td>
+            <td>Car key, tire pressure, phone key</td>
+            <td class="status-ok" id="b2">Active</td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="font-size:0.75rem; color:#8b949e; margin-top:10px;">
+        Vehicle IoT (BMW, Toyota, Ola) commonly use 2.4 GHz for WiFi hotspot &amp; BLE for key/phone-as-key.
+      </p>
+    </div>
+
+    <!-- Frequency Band Chart (Bar) -->
+    <div class="card">
+      <h2>Frequency Band Overview (GHz)</h2>
+      <div class="chart-wrap">
+        <canvas id="bandChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const deviceNames = { bmw: 'BMW', toyota: 'Toyota', ola: 'Ola Car', generic: 'Generic IoT' };
+    const freqPresetLabels = {
+      433000000: '433 MHz',
+      868000000: '868 MHz',
+      915000000: '915 MHz',
+      2400000000: '2.4 GHz',
+      5180000000: '5.18 GHz',
+      5945000000: '5.945 GHz'
+    };
+
+    const hzDisplay = document.getElementById('hzDisplay');
+    const freqInput = document.getElementById('freqInput');
+    const freqPreset = document.getElementById('freqPreset');
+    const deviceBadge = document.getElementById('deviceBadge');
+    const waveType = document.getElementById('waveType');
+    const amplitude = document.getElementById('amplitude');
+    const ampVal = document.getElementById('ampVal');
+    const samplesInput = document.getElementById('samples');
+
+    function formatHz(hz) {
+      if (hz >= 1e9) return (hz / 1e9).toFixed(2) + ' GHz';
+      if (hz >= 1e6) return (hz / 1e6).toFixed(0) + ' MHz';
+      if (hz >= 1e3) return (hz / 1e3).toFixed(1) + ' kHz';
+      return hz + ' Hz';
+    }
+
+    function updateHzDisplay() {
+      const hz = Number(freqInput.value);
+      hzDisplay.textContent = formatHz(hz);
+    }
+
+    document.getElementById('device').addEventListener('change', function() {
+      deviceBadge.textContent = deviceNames[this.value] || this.value;
+    });
+    freqInput.addEventListener('input', updateHzDisplay);
+    freqPreset.addEventListener('change', function() {
+      freqInput.value = this.value;
+      updateHzDisplay();
+    });
+    amplitude.addEventListener('input', function() {
+      ampVal.textContent = this.value;
+      updateWaveChart();
+    });
+    samplesInput.addEventListener('change', updateWaveChart);
+    waveType.addEventListener('change', updateWaveChart);
+    freqInput.addEventListener('change', updateWaveChart);
+
+    function waveFn(t, type) {
+      const T = 2 * Math.PI;
+      const x = (t % T) / T;
+      switch (type) {
+        case 'sine': return Math.sin(t);
+        case 'square': return Math.sin(t) >= 0 ? 1 : -1;
+        case 'triangle': return 2 * Math.abs(2 * x - 1) - 1;
+        case 'sawtooth': return 2 * x - 1;
+        default: return Math.sin(t);
+      }
+    }
+
+    let waveChart, bandChart;
+    let animationId = null;
+    let wavePhase = 0;
+    const amp = () => Number(amplitude.value);
+    const animStatusEl = document.getElementById('animStatus');
+
+    function updateWaveChart(phaseOffset = 0) {
+      const hz = Number(freqInput.value) || 2400000000;
+      const type = waveType.value;
+      const N = Math.min(500, Math.max(50, Number(samplesInput.value) || 200));
+      const cycles = Math.max(2, Math.min(12, (hz / 5e8)));
+      const dt = (cycles * 2 * Math.PI) / N;
+      const labels = [];
+      const data = [];
+      for (let i = 0; i < N; i++) {
+        const t = i * dt + phaseOffset;
+        labels.push(i);
+        data.push(amp() * waveFn(t, type));
+      }
+      if (waveChart) {
+        waveChart.data.labels = labels;
+        waveChart.data.datasets[0].data = data;
+        waveChart.data.datasets[0].label = formatHz(hz) + ' — ' + type + ' (' + cycles.toFixed(1) + ' cycles)';
+        waveChart.update('none');
+      } else {
+        const canvas = document.getElementById('waveChart');
+        const errEl = document.getElementById('waveChartError');
+        if (typeof Chart === 'undefined') {
+          if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Chart.js not loaded. Check internet connection.'; }
+          return;
+        }
+        const ctx = canvas.getContext('2d');
+        const cyclesDisp = Math.max(2, Math.min(12, (hz / 5e8)));
+        waveChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: formatHz(hz) + ' — ' + type + ' (' + cyclesDisp.toFixed(1) + ' cycles)',
+              data: data,
+              borderColor: '#58a6ff',
+              backgroundColor: 'rgba(88,166,255,0.15)',
+              fill: true,
+              tension: 0.2,
+              pointRadius: 0,
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            scales: {
+              x: {
+                display: true,
+                title: { display: true, text: 'Sample (frequency-based)', color: '#8b949e' },
+                grid: { color: '#30363d' },
+                ticks: { color: '#8b949e', maxTicksLimit: 12 }
+              },
+              y: {
+                min: -1.2,
+                max: 1.2,
+                grid: { color: '#30363d' },
+                ticks: { color: '#8b949e' },
+                title: { display: true, text: 'Amplitude', color: '#8b949e' }
+              }
+            },
+            plugins: { legend: { labels: { color: '#e6edf3' } } }
+          }
+        });
+        if (errEl) errEl.style.display = 'none';
+      }
+    }
+
+    function initBandChart() {
+      const ctx = document.getElementById('bandChart').getContext('2d');
+      bandChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['433 MHz', '868 MHz', '915 MHz', '2.4 GHz', '5 GHz', '6 GHz'],
+          datasets: [{
+            label: 'Relative usage (sim)',
+            data: [30, 40, 35, 95, 70, 25],
+            backgroundColor: ['#3fb950', '#3fb950', '#3fb950', '#58a6ff', '#a371f7', '#8b949e']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { grid: { color: '#30363d' }, ticks: { color: '#e6edf3' } },
+            y: { grid: { color: '#30363d' }, ticks: { color: '#e6edf3' }, max: 100 }
+          },
+          plugins: { legend: { labels: { color: '#e6edf3' } } }
+        }
+      });
+    }
+
+    function stopWaveAnimation() {
+      if (animationId != null) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+        if (animStatusEl) animStatusEl.textContent = 'Graph: idle';
+      }
+    }
+
+    let lastAnimTime = 0;
+    const ANIM_HZ_SCALE = 0.3;
+
+    function startWaveAnimation() {
+      stopWaveAnimation();
+      const hz = Number(freqInput.value) || 2400000000;
+      if (animStatusEl) animStatusEl.textContent = 'Graph: running at ' + formatHz(hz) + ' (frequency-based)';
+      lastAnimTime = performance.now();
+      function animate(now) {
+        const dtSec = (now - lastAnimTime) / 1000;
+        lastAnimTime = now;
+        const hzNow = Number(freqInput.value) || 2400000000;
+        wavePhase += 2 * Math.PI * (hzNow / 1e9) * ANIM_HZ_SCALE * dtSec;
+        if (wavePhase > Math.PI * 2) wavePhase -= Math.PI * 2;
+        if (wavePhase < 0) wavePhase += Math.PI * 2;
+        updateWaveChart(wavePhase);
+        animationId = requestAnimationFrame(animate);
+      }
+      animationId = requestAnimationFrame(animate);
+    }
+
+    document.getElementById('btnAnalyze').addEventListener('click', function() {
+      const steps = document.querySelectorAll('.flow-step');
+      steps.forEach((s) => s.classList.remove('active'));
+      let i = 0;
+      const run = () => {
+        if (i < steps.length) {
+          steps[i].classList.add('active');
+          i++;
+          setTimeout(run, 400);
+        }
+      };
+      run();
+      startWaveAnimation();
+    });
+
+    document.getElementById('btnStop').addEventListener('click', function() {
+      stopWaveAnimation();
+      updateWaveChart(0);
+      if (waveChart) waveChart.update('none');
+    });
+
+    document.querySelectorAll('.flow-step').forEach(el => {
+      el.addEventListener('click', function() {
+        document.querySelectorAll('.flow-step').forEach(s => s.classList.remove('active'));
+        this.classList.add('active');
+      });
+    });
+
+    updateHzDisplay();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function() {
+        updateWaveChart();
+        initBandChart();
+      });
+    } else {
+      updateWaveChart();
+      initBandChart();
+    }
+  </script>
+</body>
+</html>
